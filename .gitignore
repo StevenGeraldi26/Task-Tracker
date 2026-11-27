@@ -1,0 +1,10 @@
+.env
+/task-tracker
+/task-tracker.exe
+/dist/
+/tailwindcss.exe
+/tailwindcss
+*.stackdump
+.claude/
+graphify-out/
+CLAUDE.md

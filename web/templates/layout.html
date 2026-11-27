@@ -1,0 +1,118 @@
+{{define "head"}}
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="htmx-config" content='{"includeIndicatorStyles":false,"allowEval":false,"allowScriptTags":false,"historyCacheSize":0}'>
+<title>{{if .Title}}{{.Title}} – {{end}}Task Tracker</title>
+<link rel="stylesheet" href="{{asset "app.css"}}">
+<script src="{{asset "htmx.min.js"}}" defer></script>
+<script src="{{asset "app.js"}}" defer></script>
+{{end}}
+
+{{/* Icons: simple 24px stroke glyphs, colour from currentColor. */}}
+{{define "icon"}}<svg class="size-5 flex-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+{{- if eq . "home"}}<path d="M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z"/>
+{{- else if eq . "list"}}<path d="M9 6h12M9 12h12M9 18h12M4 6h.01M4 12h.01M4 18h.01"/>
+{{- else if eq . "board"}}<path d="M4 4h4.5v16H4zM10 4h4.5v10H10zM16 4h4v13h-4z"/>
+{{- else if eq . "folder"}}<path d="M3 7a1 1 0 0 1 1-1h5l2 2h9a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/>
+{{- else if eq . "shield"}}<path d="M12 3 4.5 6v5.5c0 4.4 3.2 8.2 7.5 9.5 4.3-1.3 7.5-5.1 7.5-9.5V6z"/><path d="m9 12 2 2 4-4"/>
+{{- else if eq . "search"}}<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>
+{{- else if eq . "plus"}}<path d="M12 5v14M5 12h14"/>
+{{- else if eq . "theme"}}<path d="M20.5 13.5A8.5 8.5 0 1 1 10.5 3.5a6.5 6.5 0 0 0 10 10z"/>
+{{- else if eq . "menu"}}<path d="M4 6h16M4 12h16M4 18h16"/>
+{{- else if eq . "close"}}<path d="M6 6l12 12M18 6 6 18"/>
+{{- else if eq . "key"}}<circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M17 6l3 3"/>
+{{- else if eq . "bell"}}<path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0"/>
+{{- else if eq . "logout"}}<path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l-5-5 5-5M5 12h11"/>
+{{- end}}</svg>{{end}}
+
+{{define "bare"}}<!doctype html>
+<html lang="en" data-theme="desk">
+<head>{{template "head" .}}</head>
+<body class="min-h-screen bg-base-200 font-sans text-base-content antialiased">
+{{template "content" .}}
+</body>
+</html>{{end}}
+
+{{define "navlink"}}<a href="{{.Href}}" class="nav-link"{{if eq .Nav .Key}} aria-current="page"{{end}}>{{template "icon" .Icon}}<span>{{.Label}}</span></a>{{end}}
+
+{{define "app"}}<!doctype html>
+<html lang="en" data-theme="desk">
+<head>{{template "head" .}}</head>
+<body class="min-h-screen bg-base-200 font-sans text-base-content antialiased" hx-headers='{"X-CSRF-Token": "{{.CSRFToken}}"}'>
+<div class="drawer lg:drawer-open">
+  <input id="nav-drawer" type="checkbox" class="drawer-toggle">
+  <div class="drawer-content flex flex-col min-h-screen">
+    <header class="sticky top-0 z-20 flex items-center gap-2 border-b border-base-300 bg-base-100/90 px-3 py-2 backdrop-blur lg:px-6">
+      <label for="nav-drawer" class="btn btn-ghost btn-square btn-sm lg:hidden" aria-label="Open navigation">{{template "icon" "menu"}}</label>
+      <form action="/tasks" method="get" class="flex-1" role="search">
+        <label class="input input-sm w-full max-w-md bg-base-200 border-transparent focus-within:border-primary">
+          <span class="opacity-50">{{template "icon" "search"}}</span>
+          <input type="search" name="q" placeholder="Search tasks and labels" aria-label="Search tasks">
+        </label>
+      </form>
+      <div class="dropdown dropdown-end" hx-get="/notifications" hx-trigger="load, every 60s, notificationsChanged from:body">
+        <span class="btn btn-ghost btn-square btn-sm" aria-label="Notifications">{{template "icon" "bell"}}</span>
+      </div>
+      <button type="button" class="btn btn-ghost btn-square btn-sm" data-theme-toggle aria-label="Switch light or dark theme">{{template "icon" "theme"}}</button>
+      {{if .User.Can "tasks:create"}}
+      <button type="button" class="btn btn-primary btn-sm" hx-get="/tasks/new" hx-target="#modal-body">{{template "icon" "plus"}}<span class="hidden sm:inline">New task</span></button>
+      {{end}}
+      <div class="dropdown dropdown-end">
+        <div tabindex="0" role="button" class="btn btn-ghost btn-sm gap-2 px-1.5" aria-label="Account menu">
+          <span class="avatar-initials">{{initials .User.DisplayName}}</span>
+        </div>
+        <ul tabindex="0" class="dropdown-content menu z-30 mt-2 w-56 rounded-box border border-base-300 bg-base-100 p-2">
+          <li class="px-3 py-2 text-sm"><div class="flex flex-col items-start gap-0 p-0"><span class="font-semibold">{{.User.DisplayName}}</span><span class="text-xs opacity-60">{{.User.Username}}</span></div></li>
+          <li><a href="/account/password">{{template "icon" "key"}}Change password</a></li>
+          <li><form action="/logout" method="post" class="p-0">{{.CSRFField}}<button type="submit" class="flex w-full items-center gap-2 px-3 py-1.5 text-left">{{template "icon" "logout"}}Sign out</button></form></li>
+        </ul>
+      </div>
+    </header>
+    <main class="flex-1 px-4 py-6 lg:px-8">
+      <div class="mx-auto max-w-7xl">{{template "content" .}}</div>
+    </main>
+  </div>
+  <aside class="drawer-side z-30">
+    <label for="nav-drawer" class="drawer-overlay" aria-label="Close navigation"></label>
+    <nav class="sidebar flex min-h-full w-64 flex-col px-3 py-4" aria-label="Main">
+      <a href="/" class="mb-6 flex items-center gap-2.5 px-2">
+        <svg class="size-8" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#0e7c74"/><path d="M9 11h14M9 16h9M9 21h5" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/><circle cx="23" cy="21" r="2.6" fill="#f59e0b"/></svg>
+        <span class="font-display text-[1.05rem] font-semibold tracking-tight text-white">Task Tracker</span>
+      </a>
+      <div class="flex flex-col gap-0.5">
+        {{if .User.Can "tasks:read"}}
+        {{template "navlink" (dict "Href" "/" "Key" "dashboard" "Nav" .Nav "Icon" "home" "Label" "Dashboard")}}
+        {{template "navlink" (dict "Href" "/tasks" "Key" "tasks" "Nav" .Nav "Icon" "list" "Label" "Tasks")}}
+        {{template "navlink" (dict "Href" "/board" "Key" "board" "Nav" .Nav "Icon" "board" "Label" "Board")}}
+        {{end}}
+        {{if .User.Can "projects:manage"}}
+        {{template "navlink" (dict "Href" "/projects" "Key" "projects" "Nav" .Nav "Icon" "folder" "Label" "Projects")}}
+        {{end}}
+      </div>
+      {{if or (.User.Can "users:manage") (.User.Can "rbac:manage")}}
+      <div class="mt-6 border-t border-white/10 pt-4">
+        {{template "navlink" (dict "Href" (or (and (.User.Can "users:manage") "/admin/users") "/admin/roles") "Key" "admin" "Nav" .Nav "Icon" "shield" "Label" "Admin console")}}
+      </div>
+      {{end}}
+      <p class="mt-auto px-2 text-xs text-white/40">Signed in as {{.User.Username}}</p>
+    </nav>
+  </aside>
+</div>
+
+<!-- task detail slide-over -->
+<div class="drawer drawer-end">
+  <input id="task-drawer" type="checkbox" class="drawer-toggle" aria-label="Task details">
+  <div class="drawer-side z-40">
+    <label for="task-drawer" class="drawer-overlay" aria-label="Close task details"></label>
+    <div id="task-panel" class="min-h-full w-full max-w-xl bg-base-100 p-6"></div>
+  </div>
+</div>
+
+<dialog id="app-modal" class="modal">
+  <div class="modal-box max-w-2xl" id="modal-body"></div>
+  <form method="dialog" class="modal-backdrop"><button>close</button></form>
+</dialog>
+
+<div id="toasts" class="toast toast-end z-50" aria-live="polite"></div>
+</body>
+</html>{{end}}

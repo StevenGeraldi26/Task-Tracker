@@ -1,0 +1,30 @@
+{{define "notifications"}}
+<div tabindex="0" role="button" class="btn btn-ghost btn-square btn-sm indicator" aria-label="Notifications{{if .D.Unread}}, {{.D.Unread}} unread{{end}}">
+  {{template "icon" "bell"}}
+  {{if .D.Unread}}<span class="indicator-item badge badge-xs badge-accent num">{{if gt .D.Unread 9}}9+{{else}}{{.D.Unread}}{{end}}</span>{{end}}
+</div>
+<div tabindex="0" class="dropdown-content z-30 mt-2 w-80 max-w-[calc(100vw-2rem)] rounded-box border border-base-300 bg-base-100">
+  <div class="flex items-center justify-between border-b border-base-300 px-4 py-2.5">
+    <span class="text-sm font-semibold">Notifications</span>
+    {{if .D.Unread}}<button type="button" class="link link-hover text-xs text-primary" hx-post="/notifications/clear" hx-swap="none">Clear all</button>{{end}}
+  </div>
+  <ul class="max-h-96 overflow-y-auto">
+  {{range .D.Items}}
+    <li>
+      <button type="button" class="flex w-full gap-3 px-4 py-3 text-left hover:bg-base-200"
+              hx-post="/notifications/{{.ID}}/open" hx-target="#task-panel">
+        <span class="mt-1.5 size-2 flex-none rounded-full bg-primary"></span>
+        <span class="min-w-0 text-sm">
+          <span class="font-semibold">{{.ActorName}}</span>
+          {{if eq .Kind "assigned"}}assigned you{{else}}mentioned you in{{end}}
+          <span class="font-medium">{{.TaskTitle}}</span>
+          <span class="num mt-0.5 block text-xs opacity-60">{{ts .CreatedAt}}</span>
+        </span>
+      </button>
+    </li>
+  {{else}}
+    <li class="px-4 py-8 text-center text-sm opacity-60">Nothing yet. Tasks assigned to you and @mentions in comments show up here.</li>
+  {{end}}
+  </ul>
+</div>
+{{end}}

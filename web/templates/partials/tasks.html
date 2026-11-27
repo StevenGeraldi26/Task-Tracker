@@ -1,0 +1,248 @@
+{{define "status_badge"}}<span class="chip-tone {{tone .}}"><span class="dot-tone"></span>{{.}}</span>{{end}}
+{{define "priority_badge"}}<span class="badge badge-sm {{priorityClass .}} whitespace-nowrap">{{.}}</span>{{end}}
+{{define "avatar"}}{{if .}}<span class="flex items-center gap-2 min-w-0"><span class="avatar-initials">{{initials .}}</span><span class="truncate">{{.}}</span></span>{{else}}<span class="text-sm opacity-50">Unassigned</span>{{end}}{{end}}
+
+{{define "filter_bar"}}
+{{$f := .D.F}}{{$board := eq .Nav "board"}}
+<form id="filters" class="mb-5 flex flex-wrap items-center gap-2"
+      hx-get="{{if $board}}/board{{else}}/tasks{{end}}" hx-target="{{if $board}}#board{{else}}#task-table{{end}}"
+      hx-trigger="change, keyup changed delay:400ms from:find input[name=q]" hx-push-url="true">
+  <label class="input input-sm w-56">
+    <span class="opacity-50">{{template "icon" "search"}}</span>
+    <input type="search" name="q" value="{{$f.Q}}" placeholder="Keyword or label" aria-label="Keyword or label">
+  </label>
+  {{if not $board}}
+  <select name="status" class="select select-sm w-auto" aria-label="Status">
+    <option value="">All statuses</option>
+    {{range .Statuses}}<option {{if eq . $f.Status}}selected{{end}}>{{.}}</option>{{end}}
+  </select>
+  {{end}}
+  <select name="priority" class="select select-sm w-auto" aria-label="Priority">
+    <option value="">All priorities</option>
+    {{range .Priorities}}<option {{if eq . $f.Priority}}selected{{end}}>{{.}}</option>{{end}}
+  </select>
+  <select name="assignee" class="select select-sm w-auto" aria-label="Assignee">
+    <option value="">Anyone</option>
+    <option value="me" {{if eq $f.Assignee "me"}}selected{{end}}>Assigned to me</option>
+    <option value="none" {{if eq $f.Assignee "none"}}selected{{end}}>Unassigned</option>
+    {{range .D.Users}}<option value="{{.ID}}" {{if eq $f.Assignee .ID.String}}selected{{end}}>{{if .FullName}}{{.FullName}}{{else}}{{.Username}}{{end}}</option>{{end}}
+  </select>
+  <select name="project" class="select select-sm w-auto" aria-label="Project">
+    <option value="">All projects</option>
+    {{range .D.Projects}}<option value="{{.ID}}" {{if eq $f.Project .ID.String}}selected{{end}}>{{.Name}}</option>{{end}}
+  </select>
+  <select name="due" class="select select-sm w-auto" aria-label="Due date">
+    <option value="">Any due date</option>
+    <option value="overdue" {{if eq $f.Due "overdue"}}selected{{end}}>Overdue</option>
+    <option value="week" {{if eq $f.Due "week"}}selected{{end}}>Due within 7 days</option>
+    <option value="none" {{if eq $f.Due "none"}}selected{{end}}>No due date</option>
+  </select>
+  <div class="join">
+    <select name="sort" class="select select-sm join-item w-auto" aria-label="Sort by">
+      <option value="updated" {{if eq $f.Sort "updated"}}selected{{end}}>Recently updated</option>
+      <option value="created" {{if eq $f.Sort "created"}}selected{{end}}>Recently created</option>
+      <option value="due" {{if eq $f.Sort "due"}}selected{{end}}>Due date</option>
+      <option value="priority" {{if eq $f.Sort "priority"}}selected{{end}}>Priority</option>
+      <option value="status" {{if eq $f.Sort "status"}}selected{{end}}>Status</option>
+      <option value="title" {{if eq $f.Sort "title"}}selected{{end}}>Title</option>
+    </select>
+    <select name="dir" class="select select-sm join-item w-auto" aria-label="Sort direction">
+      <option value="desc" {{if ne $f.Dir "asc"}}selected{{end}}>Descending</option>
+      <option value="asc" {{if eq $f.Dir "asc"}}selected{{end}}>Ascending</option>
+    </select>
+  </div>
+  <a href="{{if $board}}/board{{else}}/tasks{{end}}" class="btn btn-ghost btn-sm">Clear filters</a>
+</form>
+{{end}}
+
+{{define "status_select"}}
+{{/* expects dict "T" task "V" view */}}
+{{if canEdit .V.User .T}}
+<select name="status" class="select select-xs w-32 {{tone .T.Status}} text-tone font-semibold" aria-label="Status of {{.T.Title}}"
+        hx-post="/tasks/{{.T.ID}}/status" hx-trigger="change" hx-swap="none">
+  {{$cur := .T.Status}}{{range .V.Statuses}}<option {{if eq . $cur}}selected{{end}}>{{.}}</option>{{end}}
+</select>
+{{else}}{{template "status_badge" .T.Status}}{{end}}
+{{end}}
+
+{{define "task_table"}}
+<div class="overflow-x-auto rounded-box border border-base-300 bg-base-100">
+<table class="table">
+  <thead><tr class="text-xs"><th>Task</th><th>Status</th><th>Priority</th><th>Assignee</th><th>Due</th></tr></thead>
+  <tbody>
+  {{range .D.Tasks}}
+    <tr class="{{tone .Status}} edge-tone hover:bg-base-200/60">
+      <td class="min-w-64">
+        <a href="#" class="font-medium hover:text-primary" hx-get="/tasks/{{.ID}}" hx-target="#task-panel">{{.Title}}</a>
+        <div class="mt-1 flex flex-wrap items-center gap-1.5 text-xs opacity-70">
+          {{with .ProjectName}}<span class="font-medium">{{.}}</span>{{end}}
+          {{range .Labels}}<span class="badge badge-xs badge-ghost">{{.}}</span>{{end}}
+        </div>
+      </td>
+      <td>{{template "status_select" (dict "T" . "V" $)}}</td>
+      <td>{{template "priority_badge" .Priority}}</td>
+      <td class="max-w-48">{{template "avatar" .AssigneeName}}</td>
+      <td class="num whitespace-nowrap text-sm {{if .Overdue}}font-semibold text-error{{end}}">{{with .DueDate}}{{date .}}{{else}}<span class="opacity-40">—</span>{{end}}</td>
+    </tr>
+  {{else}}
+    <tr><td colspan="5" class="py-12 text-center">
+      <p class="font-medium">No tasks match these filters.</p>
+      <p class="mt-1 text-sm opacity-60">Clear the filters or create a task with the New task button.</p>
+    </td></tr>
+  {{end}}
+  </tbody>
+</table>
+</div>
+<p class="num mt-2 text-xs opacity-60">{{len .D.Tasks}} {{if eq (len .D.Tasks) 1}}task{{else}}tasks{{end}}{{if ge (len .D.Tasks) 500}}, showing the first 500{{end}}</p>
+{{end}}
+
+{{define "board_columns"}}
+<div class="grid grid-cols-1 gap-4 md:grid-cols-3 xl:grid-cols-5">
+{{range .D.Columns}}
+  <section class="{{tone .Status}} rule-tone flex flex-col rounded-box bg-base-300/40 p-2" aria-label="{{.Status}}" data-status="{{.Status}}">
+    <h2 class="flex items-center justify-between px-1.5 pb-2 pt-1 text-sm font-semibold">
+      <span class="flex items-center gap-2"><span class="dot-tone"></span>{{.Status}}</span>
+      <span class="num text-xs font-medium opacity-60">{{len .Tasks}}</span>
+    </h2>
+    <div class="flex min-h-12 flex-col gap-2" data-cards>
+    {{range .Tasks}}
+      <article class="rounded-box border border-base-300 bg-base-100 p-3{{if canEdit $.User .}} cursor-grab{{end}}"
+        {{if canEdit $.User .}}draggable="true" data-task-id="{{.ID}}"{{end}}>
+        <a href="#" class="block font-medium leading-snug hover:text-primary" hx-get="/tasks/{{.ID}}" hx-target="#task-panel">{{.Title}}</a>
+        <div class="mt-2 flex flex-wrap gap-1">{{template "priority_badge" .Priority}}{{range .Labels}}<span class="badge badge-xs badge-ghost">{{.}}</span>{{end}}</div>
+        <div class="mt-3 flex items-center justify-between gap-2 text-xs">
+          {{if .AssigneeName}}<span class="avatar-initials" title="{{.AssigneeName}}">{{initials .AssigneeName}}</span>{{else}}<span class="opacity-50">Unassigned</span>{{end}}
+          {{if .DueDate}}<span class="num {{if .Overdue}}font-semibold text-error{{end}}">{{date .DueDate}}</span>{{end}}
+        </div>
+        <div class="mt-2">{{template "status_select" (dict "T" . "V" $)}}</div>
+      </article>
+    {{else}}
+      <p class="px-1.5 py-4 text-center text-xs opacity-50">Nothing here</p>
+    {{end}}
+    </div>
+  </section>
+{{end}}
+</div>
+{{end}}
+
+{{define "task_detail"}}
+{{$t := .D.T}}
+<div class="mb-1 flex items-start justify-between gap-3">
+  <h2 class="font-display text-xl font-semibold leading-tight tracking-tight break-words">{{$t.Title}}</h2>
+  <label for="task-drawer" class="btn btn-ghost btn-square btn-sm" aria-label="Close">{{template "icon" "close"}}</label>
+</div>
+<div class="mb-5 flex flex-wrap items-center gap-2">{{template "status_badge" $t.Status}} {{template "priority_badge" $t.Priority}}
+  {{range $t.Labels}}<span class="badge badge-sm badge-ghost">{{.}}</span>{{end}}</div>
+
+<dl class="mb-5 grid grid-cols-[7rem_1fr] gap-x-4 gap-y-2.5 rounded-box bg-base-200 p-4 text-sm">
+  <dt class="opacity-60">Assignee</dt><dd>{{template "avatar" $t.AssigneeName}}</dd>
+  <dt class="opacity-60">Reporter</dt><dd>{{$t.ReporterName}}</dd>
+  <dt class="opacity-60">Project</dt><dd>{{with $t.ProjectName}}{{.}}{{else}}<span class="opacity-50">None</span>{{end}}</dd>
+  <dt class="opacity-60">Due</dt><dd class="num {{if $t.Overdue}}font-semibold text-error{{end}}">{{with $t.DueDate}}{{date .}}{{if $t.Overdue}} (overdue){{end}}{{else}}<span class="opacity-50">No due date</span>{{end}}</dd>
+  <dt class="opacity-60">Created</dt><dd class="num">{{ts $t.CreatedAt}}</dd>
+  <dt class="opacity-60">Updated</dt><dd class="num">{{ts $t.UpdatedAt}}</dd>
+</dl>
+
+{{if $t.Description}}<div class="mb-5 whitespace-pre-wrap break-words text-sm leading-relaxed">{{$t.Description}}</div>{{end}}
+
+<div class="mb-6 flex gap-2">
+  {{if canEdit .User $t}}<button class="btn btn-sm" hx-get="/tasks/{{$t.ID}}/edit" hx-target="#task-panel">Edit task</button>{{end}}
+  {{if canDelete .User $t}}<button class="btn btn-sm btn-ghost text-error" hx-post="/tasks/{{$t.ID}}/delete" hx-swap="none"
+     hx-confirm="Archive this task? It disappears from lists and the board.">Archive</button>{{end}}
+</div>
+
+<div role="tablist" class="tabs tabs-border">
+  <input type="radio" name="detail_tabs" role="tab" class="tab" aria-label="Comments ({{len .D.Comments}})" checked>
+  <div role="tabpanel" class="tab-content pt-4">
+    <ul class="mb-4 flex flex-col gap-4">
+    {{range .D.Comments}}
+      <li class="flex gap-3">
+        <span class="avatar-initials">{{initials .AuthorName}}</span>
+        <div class="min-w-0 flex-1">
+          <div class="text-xs"><span class="font-semibold">{{.AuthorName}}</span> <span class="num opacity-60">{{ts .CreatedAt}}</span></div>
+          <div class="mt-0.5 whitespace-pre-wrap break-words text-sm">{{mentions .Body}}</div>
+        </div>
+      </li>
+    {{else}}<li class="text-sm opacity-60">No comments yet.</li>{{end}}
+    </ul>
+    {{if .User.Can "tasks:comment"}}
+    <form hx-post="/tasks/{{$t.ID}}/comments" hx-target="#task-panel" class="flex flex-col gap-2">
+      <div class="relative">
+        <textarea name="body" required maxlength="5000" rows="3" class="textarea w-full" aria-label="New comment"
+          placeholder="Write a comment. Type @ to mention someone." data-mention autocomplete="off"
+          aria-autocomplete="list" aria-controls="mention-menu"></textarea>
+        <ul id="mention-menu" role="listbox" aria-label="People to mention" hidden
+            class="absolute left-0 top-full z-50 mt-1 w-72 max-w-full rounded-box border border-base-300 bg-base-100 p-1 shadow-lg"></ul>      </div>
+      <button class="btn btn-sm btn-primary self-end">Post comment</button>
+    </form>
+    {{end}}
+  </div>
+  <input type="radio" name="detail_tabs" role="tab" class="tab" aria-label="History">
+  <div role="tabpanel" class="tab-content pt-4">
+    <ol class="flex flex-col gap-4 border-l border-base-300 pl-4">
+    {{range .D.Activity}}
+      <li class="text-sm">
+        <div><span class="font-semibold">{{.ActorName}}</span> {{.Action}} this task</div>
+        {{range .Changes}}<div class="text-xs opacity-80">{{.Field}}: {{if .From}}<span class="line-through opacity-60">{{.From}}</span> {{end}}to {{if .To}}{{.To}}{{else}}empty{{end}}</div>{{end}}
+        <div class="num text-xs opacity-50">{{ts .CreatedAt}}</div>
+      </li>
+    {{else}}<li class="text-sm opacity-60">No history yet.</li>{{end}}
+    </ol>
+  </div>
+</div>
+{{end}}
+
+{{define "task_form"}}
+{{$in := .D.In}}{{$t := .D.T}}
+<h2 class="font-display mb-4 text-lg font-semibold tracking-tight">{{if $t}}Edit task{{else}}New task{{end}}</h2>
+{{if .Error}}<div role="alert" class="alert alert-error alert-soft mb-4"><span>{{.Error}}</span></div>{{end}}
+<form {{if $t}}hx-post="/tasks/{{$t.ID}}" hx-target="#task-panel"{{else}}hx-post="/tasks" hx-target="#modal-body"{{end}}
+      class="grid grid-cols-1 gap-x-4 gap-y-1 md:grid-cols-2">
+  <fieldset class="fieldset md:col-span-2">
+    <legend class="fieldset-legend">Title</legend>
+    <input name="title" value="{{$in.Title}}" required maxlength="200" class="input w-full" placeholder="What needs to be done?">
+  </fieldset>
+  <fieldset class="fieldset md:col-span-2">
+    <legend class="fieldset-legend">Description</legend>
+    <textarea name="description" rows="4" maxlength="10000" class="textarea w-full" placeholder="Context, steps, links">{{$in.Description}}</textarea>
+  </fieldset>
+  <fieldset class="fieldset">
+    <legend class="fieldset-legend">Status</legend>
+    <select name="status" class="select w-full">{{range .Statuses}}<option {{if eq . $in.Status}}selected{{end}}>{{.}}</option>{{end}}</select>
+  </fieldset>
+  <fieldset class="fieldset">
+    <legend class="fieldset-legend">Priority</legend>
+    <select name="priority" class="select w-full">{{range .Priorities}}<option {{if eq . $in.Priority}}selected{{end}}>{{.}}</option>{{end}}</select>
+  </fieldset>
+  <fieldset class="fieldset">
+    <legend class="fieldset-legend">Assignee</legend>
+    <select name="assignee_id" class="select w-full">
+      <option value="">Unassigned</option>
+      {{$canAssign := .User.Can "tasks:assign"}}{{$me := .User.ID.String}}
+      {{range .D.Users}}{{if or $canAssign (eq .ID.String $me) (eq .ID.String $in.AssigneeID)}}
+      <option value="{{.ID}}" {{if eq .ID.String $in.AssigneeID}}selected{{end}}>{{if .FullName}}{{.FullName}}{{else}}{{.Username}}{{end}}</option>
+      {{end}}{{end}}
+    </select>
+  </fieldset>
+  <fieldset class="fieldset">
+    <legend class="fieldset-legend">Project</legend>
+    <select name="project_id" class="select w-full">
+      <option value="">No project</option>
+      {{range .D.Projects}}<option value="{{.ID}}" {{if eq .ID.String $in.ProjectID}}selected{{end}}>{{.Name}}</option>{{end}}
+    </select>
+  </fieldset>
+  <fieldset class="fieldset">
+    <legend class="fieldset-legend">Due date</legend>
+    <input type="date" name="due_date" value="{{$in.DueDate}}" class="input w-full">
+  </fieldset>
+  <fieldset class="fieldset">
+    <legend class="fieldset-legend">Labels</legend>
+    <input name="labels" value="{{$in.Labels}}" maxlength="500" placeholder="e.g. bug, network" class="input w-full">
+  </fieldset>
+  <div class="mt-4 flex justify-end gap-2 md:col-span-2">
+    {{if $t}}<button type="button" class="btn btn-ghost" hx-get="/tasks/{{$t.ID}}" hx-target="#task-panel">Cancel</button>
+    {{else}}<button type="button" class="btn btn-ghost" data-close-modal>Cancel</button>{{end}}
+    <button class="btn btn-primary">{{if $t}}Save changes{{else}}Create task{{end}}</button>
+  </div>
+</form>
+{{end}}

@@ -1,0 +1,8 @@
+{{template "app" .}}
+{{define "content"}}
+<h1 class="font-display mb-5 text-2xl font-semibold tracking-tight">Tasks</h1>
+{{template "filter_bar" .}}
+<div id="task-table" hx-get="/tasks" hx-trigger="taskChanged from:body" hx-include="#filters">
+  {{template "task_table" .}}
+</div>
+{{end}}

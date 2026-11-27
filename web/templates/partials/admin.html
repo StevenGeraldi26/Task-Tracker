@@ -1,0 +1,66 @@
+{{define "admin_header"}}
+<div class="mb-6 flex flex-wrap items-end justify-between gap-4">
+  <div>
+    <h1 class="font-display text-2xl font-semibold tracking-tight">Admin console</h1>
+    <p class="mt-1 text-sm opacity-70">Manage who can sign in and what each role is allowed to do.</p>
+  </div>
+  <div role="tablist" class="tabs tabs-box tabs-sm">
+    {{if .User.Can "users:manage"}}<a role="tab" href="/admin/users" class="tab {{if eq .D.Tab "users"}}tab-active{{end}}">Users</a>{{end}}
+    {{if .User.Can "rbac:manage"}}<a role="tab" href="/admin/roles" class="tab {{if eq .D.Tab "roles"}}tab-active{{end}}">Roles and permissions</a>{{end}}
+  </div>
+</div>
+{{if .Error}}<div role="alert" class="alert alert-error alert-soft mb-4"><span>{{.Error}}</span></div>{{end}}
+{{end}}
+
+{{define "user_row"}}
+{{$u := .D.U}}{{$v := .}}{{$canRBAC := .User.Can "rbac:manage"}}
+<tr id="user-{{$u.ID}}" class="align-top {{if not $u.IsActive}}opacity-60{{end}}">
+  <td>
+    <div class="flex items-center gap-3">
+      <span class="avatar-initials">{{initials (or $u.FullName $u.Username)}}</span>
+      <div class="min-w-0"><div class="font-medium">{{or $u.FullName $u.Username}}</div><div class="text-xs opacity-60">{{$u.Username}}</div></div>
+    </div>
+  </td>
+  <td>
+    <div class="flex flex-wrap gap-1">
+    {{if $u.IsActive}}<span class="badge badge-sm badge-success badge-soft">Active</span>{{else}}<span class="badge badge-sm badge-ghost">Deactivated</span>{{end}}
+    {{if $u.Locked}}<span class="badge badge-sm badge-warning badge-soft">Locked out</span>{{end}}
+    {{if $u.MustChange}}<span class="badge badge-sm badge-ghost">Must change password</span>{{end}}
+    </div>
+  </td>
+  <td>
+    <div class="flex flex-wrap gap-x-4 gap-y-1.5">
+    {{range .D.Roles}}
+      <label class="flex cursor-pointer items-center gap-1.5 text-sm">
+        <input type="checkbox" name="granted" class="checkbox checkbox-xs checkbox-primary"
+          {{if index $u.RoleIDs .ID}}checked{{end}}
+          {{if or (not $canRBAC) (and .SystemAdmin (not $v.User.IsAdmin))}}disabled{{end}}
+          hx-post="/admin/users/{{$u.ID}}/roles/{{.ID}}" hx-trigger="change" hx-target="closest tr" hx-swap="outerHTML">
+        <span class="{{if .SystemAdmin}}font-semibold{{end}}">{{.Name}}</span>
+      </label>
+    {{end}}
+    </div>
+  </td>
+  <td>
+    {{if or (not $u.IsAdmin) .User.IsAdmin}}
+    <div class="flex flex-wrap justify-end gap-1">
+    {{if $u.IsActive}}
+    <button class="btn btn-xs btn-ghost text-warning" hx-post="/admin/users/{{$u.ID}}/active" hx-vals='{"active":"false"}'
+      hx-target="closest tr" hx-swap="outerHTML" hx-confirm="Deactivate {{$u.Username}}? They are signed out immediately.">Deactivate</button>
+    {{else}}
+    <button class="btn btn-xs btn-ghost text-success" hx-post="/admin/users/{{$u.ID}}/active" hx-vals='{"active":"true"}'
+      hx-target="closest tr" hx-swap="outerHTML">Reactivate</button>
+    {{end}}
+    <button class="btn btn-xs btn-ghost" hx-post="/admin/users/{{$u.ID}}/reset-password"
+      hx-target="closest tr" hx-swap="outerHTML" hx-confirm="Reset the password for {{$u.Username}}? Their current sessions end.">Reset password</button>
+    </div>
+    {{else}}<p class="text-right text-xs opacity-60">Only administrators can change this account</p>{{end}}
+    {{with .D.TempPassword}}
+    <div role="alert" class="alert alert-info alert-soft mt-2 flex-col items-start gap-1 text-sm">
+      <span>Temporary password. Share it securely; it is shown only once and must be changed at next sign-in.</span>
+      <code class="select-all rounded bg-base-100 px-2 py-0.5 font-mono">{{.}}</code>
+    </div>
+    {{end}}
+  </td>
+</tr>
+{{end}}

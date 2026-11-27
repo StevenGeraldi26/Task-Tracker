@@ -1,0 +1,45 @@
+{{template "app" .}}
+{{define "content"}}
+{{template "admin_header" .}}
+<div class="mb-6 overflow-x-auto rounded-box border border-base-300 bg-base-100">
+  <table class="table">
+    <thead>
+      <tr><th class="text-xs">Permission</th>
+      {{range .D.Roles}}<th class="text-center">
+        <div class="text-sm font-semibold text-base-content">{{.Name}}</div>
+        <div class="num text-xs font-normal opacity-60">{{.UserCount}} {{if eq .UserCount 1}}user{{else}}users{{end}}</div>
+      </th>{{end}}</tr>
+    </thead>
+    <tbody>
+    {{range $p := .D.Perms}}
+      <tr class="hover:bg-base-200/60">
+        <td><div class="font-mono text-sm">{{$p.Code}}</div><div class="text-xs opacity-60">{{$p.Description}}</div></td>
+        {{range $r := $.D.Roles}}
+        <td class="text-center">
+          {{if $r.SystemAdmin}}<input type="checkbox" class="checkbox checkbox-sm" checked disabled aria-label="{{$r.Name}} always has {{$p.Code}}">
+          {{else}}<input type="checkbox" name="granted" class="checkbox checkbox-sm checkbox-primary" aria-label="{{$r.Name}}: {{$p.Code}}"
+            {{if index (index $.D.Matrix $r.ID) $p.ID}}checked{{end}}
+            hx-post="/admin/roles/{{$r.ID}}/permissions/{{$p.ID}}" hx-trigger="change" hx-swap="none">{{end}}
+        </td>
+        {{end}}
+      </tr>
+    {{end}}
+      <tr><td class="text-xs opacity-60">Administrator always has every permission.</td>
+      {{range .D.Roles}}<td class="text-center">{{if not .SystemAdmin}}
+        <form method="post" action="/admin/roles/{{.ID}}/delete">{{$.CSRFField}}
+          <button class="btn btn-xs btn-ghost text-error">Delete role</button></form>{{end}}</td>{{end}}
+      </tr>
+    </tbody>
+  </table>
+</div>
+<form method="post" action="/admin/roles" class="max-w-md rounded-box border border-base-300 bg-base-100 p-5">
+  <h2 class="font-display text-lg font-semibold tracking-tight">Add a role</h2>
+  <p class="mb-2 text-sm opacity-70">It starts with no permissions. Tick them in the matrix above. Give rbac:manage only to roles you trust like an administrator.</p>
+  {{.CSRFField}}
+  <fieldset class="fieldset"><legend class="fieldset-legend">Name</legend>
+    <input name="name" required minlength="2" maxlength="64" class="input w-full"></fieldset>
+  <fieldset class="fieldset"><legend class="fieldset-legend">Description</legend>
+    <input name="description" maxlength="200" class="input w-full"></fieldset>
+  <button class="btn btn-primary mt-4">Add role</button>
+</form>
+{{end}}

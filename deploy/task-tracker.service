@@ -1,0 +1,32 @@
+[Unit]
+Description=Task Tracker
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=tasktracker
+Group=tasktracker
+WorkingDirectory=/opt/task-tracker
+ExecStart=/opt/task-tracker/task-tracker -env /opt/task-tracker/.env
+Restart=on-failure
+RestartSec=5
+
+# Hardening
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+CapabilityBoundingSet=
+ReadOnlyPaths=/opt/task-tracker
+
+[Install]
+WantedBy=multi-user.target

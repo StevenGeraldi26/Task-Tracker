@@ -1,0 +1,55 @@
+{{template "app" .}}
+{{define "content"}}
+<div class="mb-6">
+  <h1 class="font-display text-2xl font-semibold tracking-tight">Hello, {{.User.DisplayName}}</h1>
+  <p class="mt-1 text-sm opacity-70">{{.D.Today.Format "Monday, 2 January 2006"}}. {{.D.Stats.Mine}} open {{if eq .D.Stats.Mine 1}}task is{{else}}tasks are{{end}} assigned to you{{if .D.Stats.Overdue}}, and {{.D.Stats.Overdue}} across the team {{if eq .D.Stats.Overdue 1}}is{{else}}are{{end}} overdue{{end}}.</p>
+</div>
+
+<section class="mb-6 rounded-box border border-base-300 bg-base-100 p-5" aria-labelledby="pipeline-h">
+  <h2 id="pipeline-h" class="mb-4 text-sm font-semibold">Where the work is</h2>
+  <svg class="h-4 w-full overflow-hidden rounded-full bg-base-200" viewBox="0 0 100 4" preserveAspectRatio="none" role="img"
+       aria-label="{{range .D.Pipeline}}{{.Status}} {{.Count}}. {{end}}">
+    {{range .D.Pipeline}}{{if .Count}}<rect class="{{tone .Status}} fill-tone" x="{{.X}}" width="{{.Width}}" height="4"/>{{end}}{{end}}
+  </svg>
+  <ul class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-5">
+    {{range .D.Pipeline}}
+    <li><a href="/tasks?status={{.Status}}" class="{{tone .Status}} block rounded-lg p-2 hover:bg-base-200">
+      <span class="flex items-center gap-2 text-sm opacity-80"><span class="dot-tone"></span>{{.Status}}</span>
+      <span class="num font-display mt-1 block text-3xl font-semibold tracking-tight">{{.Count}}</span>
+    </a></li>
+    {{end}}
+  </ul>
+</section>
+
+<div class="grid grid-cols-1 gap-6 2xl:grid-cols-2">
+  <section class="rounded-box border border-base-300 bg-base-100" aria-labelledby="mine-h">
+    <div class="flex items-center justify-between border-b border-base-300 px-5 py-3">
+      <h2 id="mine-h" class="text-sm font-semibold">Assigned to you</h2>
+      <a href="/tasks?assignee=me" class="link link-hover text-sm text-primary">See all</a>
+    </div>
+    {{template "dash_list" (dict "Tasks" .D.Mine "Empty" "Nothing is assigned to you right now.")}}
+  </section>
+  <section class="rounded-box border border-base-300 bg-base-100" aria-labelledby="att-h">
+    <div class="flex items-center justify-between border-b border-base-300 px-5 py-3">
+      <h2 id="att-h" class="text-sm font-semibold">Needs attention</h2>
+      <a href="/tasks?status=Blocked" class="link link-hover text-sm text-primary">See blocked</a>
+    </div>
+    {{template "dash_list" (dict "Tasks" .D.Attention "Empty" "No blocked or overdue tasks.")}}
+  </section>
+</div>
+{{end}}
+
+{{define "dash_list"}}
+<ul class="divide-y divide-base-300">
+{{range .Tasks}}
+  <li class="{{tone .Status}} edge-tone flex items-center gap-3 px-5 py-3">
+    <div class="min-w-0 flex-1">
+      <a href="#" class="block truncate font-medium hover:text-primary" hx-get="/tasks/{{.ID}}" hx-target="#task-panel">{{.Title}}</a>
+      <div class="mt-0.5 flex items-center gap-2 whitespace-nowrap text-xs opacity-70"><span class="text-tone font-semibold">{{.Status}}</span>{{with .ProjectName}}<span class="truncate">{{.}}</span>{{end}}</div>
+    </div>
+    {{template "priority_badge" .Priority}}
+    {{if .DueDate}}<span class="num whitespace-nowrap text-xs {{if .Overdue}}font-semibold text-error{{else}}opacity-70{{end}}">{{date .DueDate}}</span>{{end}}
+  </li>
+{{else}}<li class="px-5 py-8 text-center text-sm opacity-60">{{.Empty}}</li>{{end}}
+</ul>
+{{end}}

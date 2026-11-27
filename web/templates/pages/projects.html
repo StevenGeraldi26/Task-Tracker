@@ -1,0 +1,27 @@
+{{template "app" .}}
+{{define "content"}}
+<h1 class="font-display text-2xl font-semibold tracking-tight">Projects</h1>
+<p class="mb-6 mt-1 text-sm opacity-70">Group related tasks. Pick a project when you create or edit a task.</p>
+{{if .Error}}<div role="alert" class="alert alert-error alert-soft mb-4"><span>{{.Error}}</span></div>{{end}}
+<div class="grid grid-cols-1 items-start gap-6 lg:grid-cols-[1fr_20rem]">
+  <div class="overflow-x-auto rounded-box border border-base-300 bg-base-100">
+    <table class="table">
+      <thead><tr class="text-xs"><th>Project</th><th>Description</th><th class="text-right">Open tasks</th></tr></thead>
+      <tbody>
+      {{range .D.Projects}}
+        <tr class="hover:bg-base-200/60"><td><a class="font-medium hover:text-primary" href="/tasks?project={{.ID}}">{{.Name}}</a></td><td class="text-sm opacity-80">{{.Description}}</td><td class="num text-right">{{.TaskCount}}</td></tr>
+      {{else}}<tr><td colspan="3" class="py-10 text-center text-sm opacity-60">No projects yet. Add the first one with the form.</td></tr>{{end}}
+      </tbody>
+    </table>
+  </div>
+  <form method="post" action="/projects" class="min-w-0 rounded-box border border-base-300 bg-base-100 p-5">
+    <h2 class="font-display text-lg font-semibold tracking-tight">Add a project</h2>
+    {{.CSRFField}}
+    <fieldset class="fieldset"><legend class="fieldset-legend">Name</legend>
+      <input name="name" required maxlength="100" class="input w-full"></fieldset>
+    <fieldset class="fieldset"><legend class="fieldset-legend">Description</legend>
+      <textarea name="description" maxlength="1000" class="textarea w-full"></textarea></fieldset>
+    <button class="btn btn-primary mt-4 w-full">Add project</button>
+  </form>
+</div>
+{{end}}

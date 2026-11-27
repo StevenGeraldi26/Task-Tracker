@@ -1,0 +1,34 @@
+{{template "app" .}}
+{{define "content"}}
+{{template "admin_header" .}}
+<div class="grid grid-cols-1 items-start gap-6 xl:grid-cols-[1fr_20rem]">
+  <div class="overflow-x-auto rounded-box border border-base-300 bg-base-100">
+    <table class="table">
+      <thead><tr class="text-xs"><th>User</th><th>Status</th><th>Roles{{if not (.User.Can "rbac:manage")}} <span class="font-normal opacity-60">(needs rbac:manage to change)</span>{{end}}</th><th class="text-right">Actions</th></tr></thead>
+      <tbody>
+      {{range .D.Users}}{{template "user_row" (dict "D" (dict "U" . "Roles" $.D.Roles) "User" $.User)}}{{end}}
+      </tbody>
+    </table>
+  </div>
+  <form method="post" action="/admin/users" class="min-w-0 rounded-box border border-base-300 bg-base-100 p-5">
+    <h2 class="font-display text-lg font-semibold tracking-tight">Add a user</h2>
+    <p class="mb-2 text-sm opacity-70">New users get the Member role. Change roles in the table.</p>
+    {{.CSRFField}}
+    <fieldset class="fieldset">
+      <legend class="fieldset-legend">Username</legend>
+      <input name="username" required minlength="3" maxlength="32" autocomplete="off" class="input w-full">
+      <p class="text-xs opacity-60">3–32 lower-case letters, digits, dots, dashes or underscores.</p>
+    </fieldset>
+    <fieldset class="fieldset">
+      <legend class="fieldset-legend">Full name</legend>
+      <input name="full_name" maxlength="100" class="input w-full">
+    </fieldset>
+    <fieldset class="fieldset">
+      <legend class="fieldset-legend">Initial password</legend>
+      <input type="password" name="password" required minlength="{{.D.MinLength}}" maxlength="256" autocomplete="new-password" class="input w-full">
+      <p class="text-xs opacity-60">At least {{.D.MinLength}} characters with an upper-case letter, a lower-case letter and a digit.</p>
+    </fieldset>
+    <button class="btn btn-primary mt-4 w-full">Add user</button>
+  </form>
+</div>
+{{end}}
